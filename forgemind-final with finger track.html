@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ForgeMind · Logo Modes</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #010101;
+    min-height: 100vh;
+    overflow: hidden;
+    cursor: default;
+    position: relative;
+  }
+
+  /* ── SCANLINE GRID ───────────────────────────────────── */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(220,30,10,0.18) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(220,30,10,0.18) 1px, transparent 1px);
+    background-size: 44px 44px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* ── LOGO ────────────────────────────────────────────── */
+  .logo-wrap {
+    position: fixed;
+    z-index: 3;
+    will-change: transform;
+    transform-style: preserve-3d;
+    transform: translate(-50%, -50%);
+  }
+
+  #eye-left-group, #eye-right-group { will-change: transform; }
+
+  @keyframes blink {
+    0%, 38%, 46%, 100% { transform: scaleY(1); }
+    41%, 43%           { transform: scaleY(0.05); }
+  }
+  .blink-wrapper {
+    animation: blink 2.5s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  #blink-R { animation-delay: 0.05s; }
+
+  /* ── CURSOR ──────────────────────────────────────────── */
+  #cursor {
+    position: fixed; top: 0; left: 0;
+    width: 10px; height: 10px;
+    background: #FF2A08; border-radius: 50%;
+    pointer-events: none; z-index: 9999; display: none;
+    box-shadow: 0 0 18px 4px rgba(255,42,8,0.9), 0 0 40px 8px rgba(200,20,5,0.5);
+    will-change: transform;
+  }
+  #cursor-ring {
+    position: fixed; top: 0; left: 0;
+    width: 34px; height: 34px;
+    border: 1px solid rgba(255,42,8,0.45); border-radius: 50%;
+    pointer-events: none; z-index: 9998; display: none;
+    will-change: transform;
+  }
+
+  /* ── UI BAR ──────────────────────────────────────────── */
+  .ui-bar {
+    position: fixed; bottom: 36px; left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+
+  .controls {
+    display: flex;
+    border: 1px solid #3a3a3a;
+    overflow: hidden;
+    box-shadow: 0 0 24px rgba(200,20,5,0.22);
+  }
+  .btn {
+    padding: 11px 24px;
+    border: none; background: transparent;
+    color: #888;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px; letter-spacing: 2.5px; text-transform: uppercase;
+    cursor: pointer; transition: color 0.2s;
+    position: relative; z-index: 1;
+    white-space: nowrap;
+  }
+  .btn + .btn { border-left: 1px solid #2a2a2a; }
+  .btn::before {
+    content: ''; position: absolute; inset: 0;
+    background: #C81E14;
+    transform: scaleY(0); transform-origin: bottom;
+    transition: transform 0.22s ease; z-index: -1;
+  }
+  .btn:hover { color: #bbb; }
+  .btn.active { color: #fff; }
+  .btn.active::before { transform: scaleY(1); }
+
+  .label {
+    font-family: 'Rajdhani', sans-serif; font-weight: 300;
+    font-size: 10px; letter-spacing: 8px; color: #555;
+    text-transform: uppercase; text-shadow: 0 0 14px rgba(200,20,5,0.5);
+  }
+  .label em { color: #C81E14; font-style: normal; }
+
+  #hand-dot {
+    position: fixed; top: 0; left: 0;
+    width: 16px; height: 16px;
+    background: rgba(255,42,8,0.7);
+    border: 2px solid #FF2A08;
+    border-radius: 50%;
+    pointer-events: none; z-index: 9997; display: none;
+    box-shadow: 0 0 12px rgba(255,42,8,0.8);
+    will-change: transform;
+  }
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+<div id="hand-dot"></div>
+
+<!-- MediaPipe Hands -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+<div class="logo-wrap" id="logo-wrap">
+  <svg id="logo-svg" width="300" height="300" viewBox="0 0 270 270" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <clipPath id="socket-L">
+        <path d="M125.1 160.759V141.079C125.1 140.378 124.733 139.729 124.133 139.367L102.033 126.03C100.7 125.226 99 126.186 99 127.743V147.804C99 148.514 99.3762 149.171 99.9886 149.53L122.089 162.485C123.422 163.266 125.1 162.305 125.1 160.759Z"/>
+      </clipPath>
+      <clipPath id="socket-R">
+        <path d="M146.7 160.759V141.079C146.7 140.378 147.067 139.729 147.667 139.367L169.767 126.03C171.1 125.226 172.8 126.186 172.8 127.743V147.804C172.8 148.514 172.424 149.171 171.811 149.53L149.711 162.485C148.378 163.266 146.7 162.305 146.7 160.759Z"/>
+      </clipPath>
+    </defs>
+    <path d="M132.5 17.2168C134.047 16.3237 135.953 16.3237 137.5 17.2168L235.753 73.9434C237.3 74.8365 238.253 76.4871 238.253 78.2734V191.727C238.253 193.513 237.3 195.163 235.753 196.057L137.5 252.783C135.953 253.676 134.047 253.676 132.5 252.783L34.2471 196.057C32.7001 195.163 31.7471 193.513 31.7471 191.727V78.2734C31.7471 76.4871 32.7001 74.8365 34.2471 73.9434L132.5 17.2168Z" fill="#111111" stroke="#111111" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M132.5 24C133.8 23.27 136.2 23.27 137.5 24L229.5 76.5C230.8 77.23 231.5 78.62 231.5 80.08V189.92C231.5 191.38 230.8 192.77 229.5 193.5L137.5 246C136.2 246.73 133.8 246.73 132.5 246L40.5 193.5C39.2 192.77 38.5 191.38 38.5 189.92V80.08C38.5 78.62 39.2 77.23 40.5 76.5L132.5 24Z" fill="white"/>
+    <path d="M132.5 50C133.8 49.27 136.2 49.27 137.5 50L207 92C208.3 92.73 209 94.12 209 95.58V174.42C209 175.88 208.3 177.27 207 178L137.5 220C136.2 220.73 133.8 220.73 132.5 220L63 178C61.7 177.27 61 175.88 61 174.42V95.58C61 94.12 61.7 92.73 63 92L132.5 50Z" fill="#111111" stroke="#111111" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M135.26 53.6155L101.777 73.606C100.496 74.3708 100.473 76.2184 101.735 77.0146L117.047 86.6768C117.693 87.0841 118.514 87.0886 119.163 86.6883L136.596 75.95C137.263 75.5394 138.107 75.5555 138.758 75.9912L159.388 89.8084C160.59 90.6133 160.567 92.3884 159.344 93.1609L133.581 109.437C132.953 109.834 132.157 109.85 131.513 109.478L86.897 83.729C86.2908 83.3792 85.5459 83.3717 84.9328 83.7092L65.0356 94.6617C64.3968 95.0133 64 95.6846 64 96.4138V174.378C64 175.085 64.3731 175.739 64.9814 176.099L134.336 217.145C134.966 217.518 135.75 217.517 136.378 217.142L205.274 176.1C205.879 175.739 206.25 175.087 206.25 174.382V113.114C206.25 111.568 204.57 110.606 203.236 111.39L186.715 121.105C186.104 121.464 185.729 122.12 185.729 122.829V161.881C185.729 162.57 185.374 163.21 184.791 163.576L136.396 193.895C135.759 194.294 134.952 194.303 134.307 193.916L83.6283 163.57C83.025 163.209 82.6557 162.558 82.6557 161.854V107.578C82.6557 106.024 84.3501 105.064 85.6832 105.862L134.356 135.007C134.975 135.378 135.746 135.386 136.373 135.029L203.287 96.9194C204.614 96.1634 204.638 94.2587 203.33 93.4693L137.319 53.6205C136.686 53.2386 135.895 53.2367 135.26 53.6155Z" fill="#D10D02" stroke="#111111" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M120.6 91.8L97.2 76.95L91.35 80.55L132.75 104.4L152.55 91.8L137.25 81.45L120.6 91.8Z" fill="#111111" stroke="#111111" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M134.442 139.793L92.1314 114.325C90.7984 113.522 89.1 114.482 89.1 116.038V157.72C89.1 158.421 89.4675 159.071 90.0685 159.433L134.392 186.113C135.041 186.504 135.854 186.495 136.493 186.09L178.619 159.439C179.199 159.072 179.55 158.434 179.55 157.749V121.732C179.55 121.03 179.919 120.379 180.521 120.017L203.329 106.333C203.931 105.971 204.3 105.32 204.3 104.618V104.258C204.3 102.719 202.636 101.757 201.303 102.524L136.47 139.813C135.841 140.175 135.064 140.168 134.442 139.793Z" fill="#111111" stroke="#111111" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M125.1 160.759V141.079C125.1 140.378 124.733 139.729 124.133 139.367L102.033 126.03C100.7 125.226 99 126.186 99 127.743V147.804C99 148.514 99.3762 149.171 99.9886 149.53L122.089 162.485C123.422 163.266 125.1 162.305 125.1 160.759Z" fill="#111111"/>
+    <path d="M146.7 160.759V141.079C146.7 140.378 147.067 139.729 147.667 139.367L169.767 126.03C171.1 125.226 172.8 126.186 172.8 127.743V147.804C172.8 148.514 172.424 149.171 171.811 149.53L149.711 162.485C148.378 163.266 146.7 162.305 146.7 160.759Z" fill="#111111"/>
+    <g clip-path="url(#socket-L)">
+      <g id="eye-left-group">
+        <g class="blink-wrapper" id="blink-L" style="transform-origin:112px 143.9px;">
+          <path d="M125.1 160.759V141.079C125.1 140.378 124.733 139.729 124.133 139.367L102.033 126.03C100.7 125.226 99 126.186 99 127.743V147.804C99 148.514 99.3762 149.171 99.9886 149.53L122.089 162.485C123.422 163.266 125.1 162.305 125.1 160.759Z" fill="white" transform="translate(112,143.9) scale(0.93) translate(-112,-143.9)"/>
+        </g>
+      </g>
+    </g>
+    <g clip-path="url(#socket-R)">
+      <g id="eye-right-group">
+        <g class="blink-wrapper" id="blink-R" style="transform-origin:159.75px 143.9px;">
+          <path d="M146.7 160.759V141.079C146.7 140.378 147.067 139.729 147.667 139.367L169.767 126.03C171.1 125.226 172.8 126.186 172.8 127.743V147.804C172.8 148.514 172.424 149.171 171.811 149.53L149.711 162.485C148.378 163.266 146.7 162.305 146.7 160.759Z" fill="white" transform="translate(159.75,143.9) scale(0.93) translate(-159.75,-143.9)"/>
+        </g>
+      </g>
+    </g>
+  </svg>
+</div>
+
+<div class="ui-bar">
+  <div class="controls">
+    <button class="btn active" id="btn-float">Float</button>
+    <button class="btn"        id="btn-track">Mouse Track</button>
+    <button class="btn"        id="btn-both">Float + Track</button>
+    <button class="btn"        id="btn-follow">Follow</button>
+    <button class="btn"        id="btn-hand">Hand Track</button>
+  </div>
+  <div class="label">FORGE<em>MIND</em> · <span id="mode-label">FLOAT</span></div>
+</div>
+
+<script>
+  const logoWrap  = document.getElementById('logo-wrap');
+  const logoSvg   = document.getElementById('logo-svg');
+  const eyeL      = document.getElementById('eye-left-group');
+  const eyeR      = document.getElementById('eye-right-group');
+  const cursorEl  = document.getElementById('cursor');
+  const ringEl    = document.getElementById('cursor-ring');
+  const modeLabel = document.getElementById('mode-label');
+  const btnFloat  = document.getElementById('btn-float');
+  const btnTrack  = document.getElementById('btn-track');
+  const btnBoth   = document.getElementById('btn-both');
+  const btnFollow = document.getElementById('btn-follow');
+  const btnHand   = document.getElementById('btn-hand');
+  const handDot      = document.getElementById('hand-dot');
+
+  // Hand tracking state — hidden video element for MediaPipe
+  const camVideo = document.createElement('video');
+  camVideo.setAttribute('playsinline', '');
+  camVideo.muted = true;
+
+  // Hand tracking state
+  let handX = innerWidth / 2, handY = innerHeight / 2;
+  let handDetected = false;
+  let handCamera = null, handInstance = null;
+
+  // mode: 'float' | 'track' | 'both'
+  let mode = 'float';
+  let mx = innerWidth / 2, my = innerHeight / 2;
+  document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; }, { passive: true });
+
+  // ── Eye constants ─────────────────────────────────────
+  const LC = { x: 112, y: 143.9 }, RC = { x: 159.75, y: 143.9 };
+  const EYE_MAX = 5, EYE_LERP = 0.10;
+  let lx = 0, ly = 0, rx = 0, ry = 0;
+
+  // ── Tilt state ────────────────────────────────────────
+  const TILT_MAX = 50, TILT_LERP = 0.055;
+  let tiltX = 0, tiltY = 0;
+
+  // ── Float state ───────────────────────────────────────
+  let posX = innerWidth / 2, posY = innerHeight / 2;
+  let t = Math.random() * 100;
+  const ORBIT_PERIOD = 28.0, RX = 0.20, RY = 0.14, FLOAT_LERP = 0.018;
+
+  let last = performance.now();
+  let svgRect = logoSvg.getBoundingClientRect();
+  window.addEventListener('resize', () => { svgRect = logoSvg.getBoundingClientRect(); }, { passive: true });
+
+  function getFloatTarget() {
+    const a = (2 * Math.PI * t) / ORBIT_PERIOD;
+    return {
+      x: innerWidth  / 2 + Math.cos(a) * innerWidth  * RX,
+      y: innerHeight / 2 + Math.sin(a) * innerHeight * RY
+    };
+  }
+
+  function getEyeTarget(c, ex, ey) {
+    ex = ex ?? mx; ey = ey ?? my;
+    const sx = 270 / svgRect.width, sy = 270 / svgRect.height;
+    const dx = (ex - svgRect.left) * sx - c.x;
+    const dy = (ey - svgRect.top)  * sy - c.y;
+    const d  = Math.sqrt(dx * dx + dy * dy);
+    if (d < 0.01) return { x: 0, y: 0 };
+    const m = Math.min(d * 0.065, EYE_MAX);
+    return { x: dx / d * m, y: dy / d * m };
+  }
+
+  function tick(now) {
+    const dt = Math.min((now - last) / 1000, 0.02);
+    last = now;
+
+    if (mode === 'float') {
+      // ── Pure float: orbit, no tilt ──
+      t += dt;
+      const target = getFloatTarget();
+      posX += (target.x - posX) * FLOAT_LERP;
+      posY += (target.y - posY) * FLOAT_LERP;
+      logoWrap.style.left = posX.toFixed(2) + 'px';
+      logoWrap.style.top  = posY.toFixed(2) + 'px';
+      // Reset tilt smoothly to zero
+      tiltX += (0 - tiltX) * TILT_LERP;
+      tiltY += (0 - tiltY) * TILT_LERP;
+      logoWrap.style.transform = `translate(-50%,-50%) perspective(600px) rotateX(${tiltX.toFixed(3)}deg) rotateY(${tiltY.toFixed(3)}deg)`;
+
+    } else if (mode === 'track') {
+      // ── Pure mouse track: centre, tilt toward cursor ──
+      const cx = innerWidth / 2, cy = innerHeight / 2;
+      posX += (cx - posX) * 0.06;
+      posY += (cy - posY) * 0.06;
+      logoWrap.style.left = posX.toFixed(2) + 'px';
+      logoWrap.style.top  = posY.toFixed(2) + 'px';
+      cursorEl.style.transform = `translate(${mx}px,${my}px) translate(-50%,-50%)`;
+      ringEl.style.transform   = `translate(${mx}px,${my}px) translate(-50%,-50%)`;
+      const nx = (mx / innerWidth  - 0.5) * 2;
+      const ny = (my / innerHeight - 0.5) * 2;
+      tiltX += (-ny * TILT_MAX - tiltX) * TILT_LERP;
+      tiltY += ( nx * TILT_MAX - tiltY) * TILT_LERP;
+      logoWrap.style.transform = `translate(-50%,-50%) perspective(600px) rotateX(${tiltX.toFixed(3)}deg) rotateY(${tiltY.toFixed(3)}deg)`;
+
+    } else if (mode === 'both') {
+      // ── Both: orbit AND tilt toward cursor simultaneously ──
+      t += dt;
+      const target = getFloatTarget();
+      posX += (target.x - posX) * FLOAT_LERP;
+      posY += (target.y - posY) * FLOAT_LERP;
+      logoWrap.style.left = posX.toFixed(2) + 'px';
+      logoWrap.style.top  = posY.toFixed(2) + 'px';
+      cursorEl.style.transform = `translate(${mx}px,${my}px) translate(-50%,-50%)`;
+      ringEl.style.transform   = `translate(${mx}px,${my}px) translate(-50%,-50%)`;
+      const nxB = (mx / innerWidth  - 0.5) * 2;
+      const nyB = (my / innerHeight - 0.5) * 2;
+      tiltX += (-nyB * TILT_MAX - tiltX) * TILT_LERP;
+      tiltY += ( nxB * TILT_MAX - tiltY) * TILT_LERP;
+      logoWrap.style.transform = `translate(-50%,-50%) perspective(600px) rotateX(${tiltX.toFixed(3)}deg) rotateY(${tiltY.toFixed(3)}deg)`;
+
+    } else if (mode === 'follow') {
+      // ── Follow: entire logo chases cursor + tilt + eyes ──
+      posX += (mx - posX) * 0.06;
+      posY += (my - posY) * 0.06;
+      logoWrap.style.left = posX.toFixed(2) + 'px';
+      logoWrap.style.top  = posY.toFixed(2) + 'px';
+      cursorEl.style.transform = `translate(${mx}px,${my}px) translate(-50%,-50%)`;
+      ringEl.style.transform   = `translate(${mx}px,${my}px) translate(-50%,-50%)`;
+      const nxF = ((mx - posX) / (innerWidth  * 0.5)) * 1.2;
+      const nyF = ((my - posY) / (innerHeight * 0.5)) * 1.2;
+      tiltX += (-nyF * TILT_MAX - tiltX) * TILT_LERP;
+      tiltY += ( nxF * TILT_MAX - tiltY) * TILT_LERP;
+      logoWrap.style.transform = `translate(-50%,-50%) perspective(600px) rotateX(${tiltX.toFixed(3)}deg) rotateY(${tiltY.toFixed(3)}deg)`;
+
+    } else if (mode === 'hand') {
+      // ── Hand Track: logo chases hand palm position ──
+      const targetX = handDetected ? handX : innerWidth / 2;
+      const targetY = handDetected ? handY : innerHeight / 2;
+      posX += (targetX - posX) * 0.07;
+      posY += (targetY - posY) * 0.07;
+      logoWrap.style.left = posX.toFixed(2) + 'px';
+      logoWrap.style.top  = posY.toFixed(2) + 'px';
+      // Tilt based on direction logo is moving toward hand
+      const nxH = ((targetX - posX) / (innerWidth  * 0.5)) * 1.4;
+      const nyH = ((targetY - posY) / (innerHeight * 0.5)) * 1.4;
+      tiltX += (-nyH * TILT_MAX - tiltX) * TILT_LERP;
+      tiltY += ( nxH * TILT_MAX - tiltY) * TILT_LERP;
+      logoWrap.style.transform = `translate(-50%,-50%) perspective(600px) rotateX(${tiltX.toFixed(3)}deg) rotateY(${tiltY.toFixed(3)}deg)`;
+      // Hand dot marker
+      if (handDetected) {
+        handDot.style.display = 'block';
+        handDot.style.transform = `translate(${handX}px,${handY}px) translate(-50%,-50%)`;
+      } else {
+        handDot.style.display = 'none';
+      }
+    }
+
+    // Eyes always follow cursor in all modes, hand position in hand mode
+    const eyeSourceX = mode === 'hand' ? handX : mx;
+    const eyeSourceY = mode === 'hand' ? handY : my;
+    const tL = getEyeTarget(LC, eyeSourceX, eyeSourceY);
+    const tR = getEyeTarget(RC, eyeSourceX, eyeSourceY);
+    lx += (tL.x - lx) * EYE_LERP; ly += (tL.y - ly) * EYE_LERP;
+    rx += (tR.x - rx) * EYE_LERP; ry += (tR.y - ry) * EYE_LERP;
+    eyeL.style.transform = `translate(${lx.toFixed(2)}px,${ly.toFixed(2)}px)`;
+    eyeR.style.transform = `translate(${rx.toFixed(2)}px,${ry.toFixed(2)}px)`;
+    svgRect = logoSvg.getBoundingClientRect();
+
+    requestAnimationFrame(tick);
+  }
+
+  requestAnimationFrame(tick);
+
+  function setMode(m) {
+    mode = m;
+    [btnFloat, btnTrack, btnBoth, btnFollow, btnHand].forEach(b => b.classList.remove('active'));
+    const labels = { float: 'FLOAT', track: 'MOUSE TRACK', both: 'FLOAT + TRACK', follow: 'FOLLOW', hand: 'HAND TRACK' };
+    modeLabel.textContent = labels[m];
+
+    if (m === 'track' || m === 'both' || m === 'follow') {
+      cursorEl.style.display = 'block';
+      ringEl.style.display   = 'block';
+      document.body.style.cursor = 'none';
+    } else {
+      cursorEl.style.display = 'none';
+      ringEl.style.display   = 'none';
+      document.body.style.cursor = 'default';
+    }
+
+    if (m === 'hand') {
+      handDot.style.display = 'none';
+      initHandTracking();
+    } else {
+      handDot.style.display = 'none';
+      // Stop camera if switching away
+      if (handCamera) { handCamera.stop(); handCamera = null; }
+    }
+  }
+
+  async function initHandTracking() {
+    if (handInstance) return; // already running
+
+    handInstance = new Hands({
+      locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
+    });
+    handInstance.setOptions({
+      maxNumHands: 1,
+      modelComplexity: 0,
+      minDetectionConfidence: 0.7,
+      minTrackingConfidence: 0.6
+    });
+
+    handInstance.onResults(results => {
+      if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        handDetected = true;
+        const lms = results.multiHandLandmarks[0];
+        const tip = lms[8];
+        handX = (1 - tip.x) * innerWidth;
+        handY = tip.y * innerHeight;
+      } else {
+        handDetected = false;
+      }
+    });
+
+    handCamera = new Camera(camVideo, {
+      onFrame: async () => {
+        if (mode === 'hand') await handInstance.send({ image: camVideo });
+      },
+      width: 320, height: 240
+    });
+    handCamera.start();
+  }
+
+  btnFloat.addEventListener('click',  () => { setMode('float');  btnFloat.classList.add('active'); });
+  btnTrack.addEventListener('click',  () => { setMode('track');  btnTrack.classList.add('active'); });
+  btnBoth.addEventListener('click',   () => { setMode('both');   btnBoth.classList.add('active'); });
+  btnFollow.addEventListener('click', () => { setMode('follow'); btnFollow.classList.add('active'); });
+  btnHand.addEventListener('click',   () => { setMode('hand');   btnHand.classList.add('active'); });
+</script>
+</body>
+</html>
