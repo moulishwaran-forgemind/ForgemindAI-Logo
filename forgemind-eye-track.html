@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ForgeMind · Eye Track</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #010101;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    gap: 36px;
+    overflow: hidden;
+    cursor: default;
+    position: relative;
+  }
+
+  /* ── SCANLINE GRID ───────────────────────────────────── */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(220,30,10,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(220,30,10,0.05) 1px, transparent 1px);
+    background-size: 44px 44px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* ── HEX BACKGROUND SVG LAYER ──────────────────────── */
+  .bg-hex-layer {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Each bg hex ring */
+  .bg-hex-svg {
+    position: absolute;
+    will-change: opacity, transform, filter;
+  }
+
+  .hex-ring-1 {
+    width: 780px; height: 780px;
+    animation: hex-pulse 4s ease-in-out infinite;
+    opacity: 0.65;
+  }
+  .hex-ring-2 {
+    width: 580px; height: 580px;
+    animation: hex-pulse 4s ease-in-out infinite 1.33s;
+    opacity: 0.75;
+  }
+  .hex-ring-3 {
+    width: 420px; height: 420px;
+    animation: hex-pulse 4s ease-in-out infinite 2.66s;
+    opacity: 0.80;
+  }
+  .hex-ring-4 {
+    width: 260px; height: 260px;
+    animation: hex-pulse 3s ease-in-out infinite 0.5s;
+    opacity: 0.90;
+  }
+
+  @keyframes hex-pulse {
+    0%,100% { transform: scale(1);    opacity: 0.6; }
+    50%     { transform: scale(1.08); opacity: 1;   }
+  }
+
+  /* Spotlight hex that tracks the cursor */
+  .bg-spotlight-hex {
+    position: fixed;
+    width: 900px; height: 900px;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.45;
+    transform: translate(-50%, -50%);
+    will-change: left, top;
+    left: 50%; top: 50%;
+  }
+
+  /* ── LOGO SCENE ─────────────────────────────────────── */
+  .logo-scene {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Tight hex glow right behind the logo */
+  .glow-hex-close {
+    position: absolute;
+    width: 480px; height: 480px;
+    pointer-events: none;
+    animation: hex-pulse 3.2s ease-in-out infinite;
+    opacity: 0.9;
+    z-index: 1;
+  }
+  .glow-hex-mid {
+    position: absolute;
+    width: 360px; height: 360px;
+    pointer-events: none;
+    animation: hex-pulse 3.2s ease-in-out infinite 1.6s;
+    opacity: 0.85;
+    z-index: 1;
+  }
+
+  /* Logo wrapper */
+  .logo-wrap {
+    position: relative;
+    z-index: 3;
+    will-change: transform;
+    transform-style: preserve-3d;
+  }
+
+  /* Eyes */
+  #eye-left-group, #eye-right-group { will-change: transform; }
+
+  /* Blink */
+  @keyframes blink {
+    0%, 38%, 46%, 100% { transform: scaleY(1);    }
+    41%, 43%           { transform: scaleY(0.05); }
+  }
+  .blink-wrapper {
+    animation: blink 2.5s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  #blink-R { animation-delay: 0.05s; }
+
+  /* ── CURSOR ─────────────────────────────────────────── */
+  #cursor {
+    position: fixed;
+    top: 0; left: 0;
+    width: 10px; height: 10px;
+    background: #FF2A08;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9999;
+    box-shadow: 0 0 18px 4px rgba(255,42,8,0.9), 0 0 40px 8px rgba(200,20,5,0.5);
+    display: none;
+    will-change: transform;
+  }
+  #cursor-ring {
+    position: fixed;
+    top: 0; left: 0;
+    width: 34px; height: 34px;
+    border: 1px solid rgba(255,42,8,0.45);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9998;
+    display: none;
+    will-change: transform;
+  }
+
+  /* ── CONTROLS ───────────────────────────────────────── */
+  .controls {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    border: 1px solid #3a3a3a;
+    overflow: hidden;
+    box-shadow: 0 0 24px rgba(200,20,5,0.22);
+  }
+  .btn {
+    padding: 11px 28px;
+    border: none;
+    background: transparent;
+    color: #888;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.2s;
+    position: relative;
+    z-index: 1;
+  }
+  .btn + .btn { border-left: 1px solid #2a2a2a; }
+  .btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #C81E14;
+    transform: scaleY(0);
+    transform-origin: bottom;
+    transition: transform 0.22s ease;
+    z-index: -1;
+  }
+  .btn:hover { color: #bbb; }
+  .btn.active { color: #fff; }
+  .btn.active::before { transform: scaleY(1); }
+
+  .label {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 300;
+    font-size: 10px;
+    letter-spacing: 8px;
+    color: #555;
+    text-transform: uppercase;
+    z-index: 10;
+    position: relative;
+    text-shadow: 0 0 14px rgba(200,20,5,0.5);
+  }
+  .label em { color: #C81E14; font-style: normal; }
+</style>
+</head>
+<body>
+
+<!-- ── HEXAGONAL BACKGROUND GLOW ─────────────────────────── -->
+<!-- Pointy-top hex matching logo orientation. Using feFlood+feComposite+blur for true hex glow -->
+<div class="bg-hex-layer">
+
+  <!-- Ring 1 — outermost, widest glow -->
+  <svg class="bg-hex-svg hex-ring-1" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="f1" x="-40%" y="-40%" width="180%" height="180%">
+        <feGaussianBlur stdDeviation="14" result="blur"/>
+      </filter>
+      <radialGradient id="hg1" cx="50%" cy="50%" r="50%">
+        <stop offset="0%"   stop-color="#FF3A10" stop-opacity="1"/>
+        <stop offset="60%"  stop-color="#CC1500" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="#880500" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <!-- pointy-top hex: top-point at center-top, flat left/right edges -->
+    <polygon points="100,6 183,52 183,148 100,194 17,148 17,52" fill="url(#hg1)" filter="url(#f1)"/>
+  </svg>
+
+  <!-- Ring 2 -->
+  <svg class="bg-hex-svg hex-ring-2" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="f2" x="-40%" y="-40%" width="180%" height="180%">
+        <feGaussianBlur stdDeviation="10" result="blur"/>
+      </filter>
+      <radialGradient id="hg2" cx="50%" cy="50%" r="50%">
+        <stop offset="0%"   stop-color="#FF4015" stop-opacity="1"/>
+        <stop offset="55%"  stop-color="#DD1800" stop-opacity="0.6"/>
+        <stop offset="100%" stop-color="#990500" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <polygon points="100,6 183,52 183,148 100,194 17,148 17,52" fill="url(#hg2)" filter="url(#f2)"/>
+  </svg>
+
+  <!-- Ring 3 -->
+  <svg class="bg-hex-svg hex-ring-3" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="f3" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="7" result="blur"/>
+      </filter>
+      <radialGradient id="hg3" cx="50%" cy="50%" r="50%">
+        <stop offset="0%"   stop-color="#FF5020" stop-opacity="1"/>
+        <stop offset="50%"  stop-color="#EE2005" stop-opacity="0.65"/>
+        <stop offset="100%" stop-color="#AA0800" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <polygon points="100,6 183,52 183,148 100,194 17,148 17,52" fill="url(#hg3)" filter="url(#f3)"/>
+  </svg>
+
+  <!-- Ring 4 — tightest inner glow -->
+  <svg class="bg-hex-svg hex-ring-4" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="f4" x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="4" result="blur"/>
+      </filter>
+      <radialGradient id="hg4" cx="50%" cy="50%" r="50%">
+        <stop offset="0%"   stop-color="#FF6030" stop-opacity="1"/>
+        <stop offset="45%"  stop-color="#FF2A08" stop-opacity="0.7"/>
+        <stop offset="100%" stop-color="#CC0800" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <polygon points="100,6 183,52 183,148 100,194 17,148 17,52" fill="url(#hg4)" filter="url(#f4)"/>
+  </svg>
+
+</div>
+
+<!-- Cursor-tracking spotlight hex -->
+<svg class="bg-spotlight-hex" id="bg-spotlight" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="fs" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <radialGradient id="hgs" cx="50%" cy="50%" r="50%">
+      <stop offset="0%"   stop-color="#FF3A10" stop-opacity="0.9"/>
+      <stop offset="45%"  stop-color="#CC1500" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#880400" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <polygon points="100,6 183,52 183,148 100,194 17,148 17,52" fill="url(#hgs)" filter="url(#fs)"/>
+</svg>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<div class="logo-scene">
+
+  <!-- Close hex glow rings around logo -->
+  <svg class="glow-hex-close" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="fgc" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="8"/>
+      </filter>
+      <radialGradient id="hgc" cx="50%" cy="50%" r="50%">
+        <stop offset="0%"   stop-color="#FF4018" stop-opacity="1"/>
+        <stop offset="50%"  stop-color="#DD1800" stop-opacity="0.5"/>
+        <stop offset="100%" stop-color="#990500" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <polygon points="100,6 183,52 183,148 100,194 17,148 17,52" fill="url(#hgc)" filter="url(#fgc)"/>
+  </svg>
+
+  <svg class="glow-hex-mid" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="fgm" x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="4"/>
+      </filter>
+      <radialGradient id="hgm" cx="50%" cy="50%" r="50%">
+        <stop offset="0%"   stop-color="#FF5522" stop-opacity="1"/>
+        <stop offset="40%"  stop-color="#EE2808" stop-opacity="0.65"/>
+        <stop offset="100%" stop-color="#BB0600" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <polygon points="100,6 183,52 183,148 100,194 17,148 17,52" fill="url(#hgm)" filter="url(#fgm)"/>
+  </svg>
+
+  <div class="logo-wrap" id="logo-wrap">
+  <svg id="logo-svg" width="340" height="340" viewBox="0 0 270 270" fill="none" xmlns="http://www.w3.org/2000/svg">
+
+    <defs>
+      <clipPath id="socket-L">
+        <path d="M125.1 160.759V141.079C125.1 140.378 124.733 139.729 124.133 139.367L102.033 126.03C100.7 125.226 99 126.186 99 127.743V147.804C99 148.514 99.3762 149.171 99.9886 149.53L122.089 162.485C123.422 163.266 125.1 162.305 125.1 160.759Z"/>
+      </clipPath>
+      <clipPath id="socket-R">
+        <path d="M146.7 160.759V141.079C146.7 140.378 147.067 139.729 147.667 139.367L169.767 126.03C171.1 125.226 172.8 126.186 172.8 127.743V147.804C172.8 148.514 172.424 149.171 171.811 149.53L149.711 162.485C148.378 163.266 146.7 162.305 146.7 160.759Z"/>
+      </clipPath>
+    </defs>
+
+    <!-- LAYER 1: Black outer hex (the dark badge shape) -->
+    <path d="M132.5 17.2168C134.047 16.3237 135.953 16.3237 137.5 17.2168L235.753 73.9434C237.3 74.8365 238.253 76.4871 238.253 78.2734V191.727C238.253 193.513 237.3 195.163 235.753 196.057L137.5 252.783C135.953 253.676 134.047 253.676 132.5 252.783L34.2471 196.057C32.7001 195.163 31.7471 193.513 31.7471 191.727V78.2734C31.7471 76.4871 32.7001 74.8365 34.2471 73.9434L132.5 17.2168Z"
+      fill="#111111" stroke="#111111" stroke-width="2" stroke-linejoin="round"/>
+
+    <!-- LAYER 2: White ring just inside outer hex (thin white band) -->
+    <path d="M132.5 24C133.8 23.27 136.2 23.27 137.5 24L229.5 76.5C230.8 77.23 231.5 78.62 231.5 80.08V189.92C231.5 191.38 230.8 192.77 229.5 193.5L137.5 246C136.2 246.73 133.8 246.73 132.5 246L40.5 193.5C39.2 192.77 38.5 191.38 38.5 189.92V80.08C38.5 78.62 39.2 77.23 40.5 76.5L132.5 24Z"
+      fill="white" stroke="none"/>
+
+    <!-- LAYER 3: Black inner hex border — further thinned -->
+    <path d="M132.5 50C133.8 49.27 136.2 49.27 137.5 50L207 92C208.3 92.73 209 94.12 209 95.58V174.42C209 175.88 208.3 177.27 207 178L137.5 220C136.2 220.73 133.8 220.73 132.5 220L63 178C61.7 177.27 61 175.88 61 174.42V95.58C61 94.12 61.7 92.73 63 92L132.5 50Z"
+      fill="#111111" stroke="#111111" stroke-width="2" stroke-linejoin="round"/>
+
+    <!-- LAYER 4: Red face body (fills the inner hex) -->
+    <path d="M135.26 53.6155L101.777 73.606C100.496 74.3708 100.473 76.2184 101.735 77.0146L117.047 86.6768C117.693 87.0841 118.514 87.0886 119.163 86.6883L136.596 75.95C137.263 75.5394 138.107 75.5555 138.758 75.9912L159.388 89.8084C160.59 90.6133 160.567 92.3884 159.344 93.1609L133.581 109.437C132.953 109.834 132.157 109.85 131.513 109.478L86.897 83.729C86.2908 83.3792 85.5459 83.3717 84.9328 83.7092L65.0356 94.6617C64.3968 95.0133 64 95.6846 64 96.4138V174.378C64 175.085 64.3731 175.739 64.9814 176.099L134.336 217.145C134.966 217.518 135.75 217.517 136.378 217.142L205.274 176.1C205.879 175.739 206.25 175.087 206.25 174.382V113.114C206.25 111.568 204.57 110.606 203.236 111.39L186.715 121.105C186.104 121.464 185.729 122.12 185.729 122.829V161.881C185.729 162.57 185.374 163.21 184.791 163.576L136.396 193.895C135.759 194.294 134.952 194.303 134.307 193.916L83.6283 163.57C83.025 163.209 82.6557 162.558 82.6557 161.854V107.578C82.6557 106.024 84.3501 105.064 85.6832 105.862L134.356 135.007C134.975 135.378 135.746 135.386 136.373 135.029L203.287 96.9194C204.614 96.1634 204.638 94.2587 203.33 93.4693L137.319 53.6205C136.686 53.2386 135.895 53.2367 135.26 53.6155Z"
+      fill="#D10D02" stroke="#111111" stroke-width="2.5" stroke-linejoin="round"/>
+
+    <!-- LAYER 5: Head top detail -->
+    <path d="M120.6 91.8L97.2 76.95L91.35 80.55L132.75 104.4L152.55 91.8L137.25 81.45L120.6 91.8Z"
+      fill="#111111" stroke="#111111" stroke-width="4" stroke-linejoin="round"/>
+
+    <!-- LAYER 6: Eye frame (black mask over red) -->
+    <path d="M134.442 139.793L92.1314 114.325C90.7984 113.522 89.1 114.482 89.1 116.038V157.72C89.1 158.421 89.4675 159.071 90.0685 159.433L134.392 186.113C135.041 186.504 135.854 186.495 136.493 186.09L178.619 159.439C179.199 159.072 179.55 158.434 179.55 157.749V121.732C179.55 121.03 179.919 120.379 180.521 120.017L203.329 106.333C203.931 105.971 204.3 105.32 204.3 104.618V104.258C204.3 102.719 202.636 101.757 201.303 102.524L136.47 139.813C135.841 140.175 135.064 140.168 134.442 139.793Z"
+      fill="#111111" stroke="#111111" stroke-width="5" stroke-linejoin="round"/>
+
+    <!-- BLACK eye sockets -->
+    <path d="M125.1 160.759V141.079C125.1 140.378 124.733 139.729 124.133 139.367L102.033 126.03C100.7 125.226 99 126.186 99 127.743V147.804C99 148.514 99.3762 149.171 99.9886 149.53L122.089 162.485C123.422 163.266 125.1 162.305 125.1 160.759Z" fill="#111111"/>
+    <path d="M146.7 160.759V141.079C146.7 140.378 147.067 139.729 147.667 139.367L169.767 126.03C171.1 125.226 172.8 126.186 172.8 127.743V147.804C172.8 148.514 172.424 149.171 171.811 149.53L149.711 162.485C148.378 163.266 146.7 162.305 146.7 160.759Z" fill="#111111"/>
+
+    <!-- LEFT white eye -->
+    <g clip-path="url(#socket-L)">
+      <g id="eye-left-group">
+        <g class="blink-wrapper" id="blink-L" style="transform-origin: 112px 143.9px;">
+          <path d="M125.1 160.759V141.079C125.1 140.378 124.733 139.729 124.133 139.367L102.033 126.03C100.7 125.226 99 126.186 99 127.743V147.804C99 148.514 99.3762 149.171 99.9886 149.53L122.089 162.485C123.422 163.266 125.1 162.305 125.1 160.759Z"
+            fill="white" transform="translate(112,143.9) scale(0.93) translate(-112,-143.9)"/>
+        </g>
+      </g>
+    </g>
+
+    <!-- RIGHT white eye -->
+    <g clip-path="url(#socket-R)">
+      <g id="eye-right-group">
+        <g class="blink-wrapper" id="blink-R" style="transform-origin: 159.75px 143.9px;">
+          <path d="M146.7 160.759V141.079C146.7 140.378 147.067 139.729 147.667 139.367L169.767 126.03C171.1 125.226 172.8 126.186 172.8 127.743V147.804C172.8 148.514 172.424 149.171 171.811 149.53L149.711 162.485C148.378 163.266 146.7 162.305 146.7 160.759Z"
+            fill="white" transform="translate(159.75,143.9) scale(0.93) translate(-159.75,-143.9)"/>
+        </g>
+      </g>
+    </g>
+
+  </svg>
+  </div>
+</div>
+
+<div class="controls">
+  <button class="btn active" id="btn-static">Static</button>
+  <button class="btn"        id="btn-track">Mouse Track</button>
+</div>
+
+<div class="label">FORGE<em>MIND</em> · <span id="mode-label">STATIC</span></div>
+
+<script>
+  const svg        = document.getElementById('logo-svg');
+  const logoWrap   = document.getElementById('logo-wrap');
+  const eyeL       = document.getElementById('eye-left-group');
+  const eyeR       = document.getElementById('eye-right-group');
+  const cursorEl   = document.getElementById('cursor');
+  const ringEl     = document.getElementById('cursor-ring');
+  const spotlight  = document.getElementById('bg-spotlight');
+  const modeLabel  = document.getElementById('mode-label');
+
+  let mx = innerWidth / 2, my = innerHeight / 2;
+  let mode = 'static';
+
+  document.addEventListener('mousemove', e => {
+    mx = e.clientX;
+    my = e.clientY;
+  }, { passive: true });
+
+  // ── Eye tracking ──────────────────────────────────────
+  const LC       = { x: 112,    y: 143.9 };
+  const RC       = { x: 159.75, y: 143.9 };
+  const EYE_MAX  = 5;
+  const EYE_LERP = 0.13;
+
+  let lx = 0, ly = 0, rx = 0, ry = 0;
+  let tlx = 0, tly = 0, trx = 0, try_ = 0;
+
+  // ── Logo 3D tilt ──────────────────────────────────────
+  // Increased TILT_MAX for more dramatic lean
+  const TILT_MAX  = 18;    // was 10 — much stronger lean now
+  const TILT_LERP = 0.055; // slightly more elastic for weight feel
+
+  let tiltX = 0, tiltY = 0;
+  let ttiltX = 0, ttiltY = 0;
+
+  // Spotlight smooth lerp
+  let spx = innerWidth / 2, spy = innerHeight / 2;
+
+  let svgRect = svg.getBoundingClientRect();
+  window.addEventListener('resize', () => {
+    svgRect = svg.getBoundingClientRect();
+  }, { passive: true });
+
+  function getEyeTarget(center) {
+    const sx = 270 / svgRect.width;
+    const sy = 270 / svgRect.height;
+    const cx = (mx - svgRect.left) * sx;
+    const cy = (my - svgRect.top)  * sy;
+    const dx = cx - center.x;
+    const dy = cy - center.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 0.01) return { x: 0, y: 0 };
+    const move = Math.min(dist * 0.065, EYE_MAX);
+    return { x: (dx / dist) * move, y: (dy / dist) * move };
+  }
+
+  function getTiltTarget() {
+    const nx = (mx / innerWidth  - 0.5) * 2;
+    const ny = (my / innerHeight - 0.5) * 2;
+    return {
+      rotX: -ny * TILT_MAX,
+      rotY:  nx * TILT_MAX
+    };
+  }
+
+  function tick() {
+    // Smooth spotlight follows cursor always
+    spx += (mx - spx) * 0.08;
+    spy += (my - spy) * 0.08;
+    spotlight.style.left = spx.toFixed(1) + 'px';
+    spotlight.style.top  = spy.toFixed(1) + 'px';
+
+    if (mode === 'track') {
+      cursorEl.style.transform = `translate(${mx}px,${my}px) translate(-50%,-50%)`;
+      ringEl.style.transform   = `translate(${mx}px,${my}px) translate(-50%,-50%)`;
+
+      const tL = getEyeTarget(LC);
+      const tR = getEyeTarget(RC);
+      tlx = tL.x; tly = tL.y;
+      trx = tR.x; try_ = tR.y;
+
+      const t = getTiltTarget();
+      ttiltX = t.rotX;
+      ttiltY = t.rotY;
+    } else {
+      tlx = 0; tly = 0; trx = 0; try_ = 0;
+      ttiltX = 0; ttiltY = 0;
+    }
+
+    // Lerp eyes
+    lx += (tlx - lx) * EYE_LERP;
+    ly += (tly - ly) * EYE_LERP;
+    rx += (trx - rx) * EYE_LERP;
+    ry += (try_ - ry) * EYE_LERP;
+
+    eyeL.style.transform = `translate(${lx.toFixed(2)}px,${ly.toFixed(2)}px)`;
+    eyeR.style.transform = `translate(${rx.toFixed(2)}px,${ry.toFixed(2)}px)`;
+
+    // Lerp logo tilt
+    tiltX += (ttiltX - tiltX) * TILT_LERP;
+    tiltY += (ttiltY - tiltY) * TILT_LERP;
+
+    logoWrap.style.transform =
+      `perspective(600px) rotateX(${tiltX.toFixed(3)}deg) rotateY(${tiltY.toFixed(3)}deg)`;
+
+    requestAnimationFrame(tick);
+  }
+
+  tick();
+
+  document.getElementById('btn-static').addEventListener('click', () => {
+    mode = 'static';
+    document.getElementById('btn-static').classList.add('active');
+    document.getElementById('btn-track').classList.remove('active');
+    cursorEl.style.display = 'none';
+    ringEl.style.display   = 'none';
+    document.body.style.cursor = 'default';
+    modeLabel.textContent = 'STATIC';
+  });
+
+  document.getElementById('btn-track').addEventListener('click', () => {
+    mode = 'track';
+    document.getElementById('btn-track').classList.add('active');
+    document.getElementById('btn-static').classList.remove('active');
+    cursorEl.style.display = 'block';
+    ringEl.style.display   = 'block';
+    document.body.style.cursor = 'none';
+    modeLabel.textContent = 'MOUSE TRACK';
+    svgRect = svg.getBoundingClientRect();
+  });
+</script>
+</body>
+</html>
